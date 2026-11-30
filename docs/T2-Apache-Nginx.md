@@ -66,3 +66,67 @@ Server: nginx
 - **Por qué se valida antes:**
   - **`reload`** (`SIGHUP` en Nginx / *graceful* en Apache): relee la configuración sin cortar las conexiones activas; si hay un error de sintaxis, no aplica la nueva configuración y mantiene la anterior en memoria.
   - **`restart`**: detiene completamente el servicio y lo vuelve a arrancar cortando todas las conexiones; si hay un error de sintaxis, **el servicio queda caído** hasta corregirlo.
+
+---
+
+## Parte B — Sitios virtuales (criterio d)
+
+### 4. Sitios virtuales en Apache (`web1`, `web2`, `panel-8080`)
+Se configuraron tres VirtualHosts en Apache:
+- `web1.asir.lan` ([apache-web1.conf](../configs/apache-web1.conf)): `DocumentRoot /var/www/web1`, logs propios (`web1-access.log`, `web1-error.log`) y `Options -Indexes`.
+- `web2.asir.lan` ([apache-web2.conf](../configs/apache-web2.conf)): `DocumentRoot /var/www/web2`, logs propios (`web2-access.log`, `web2-error.log`) y `Options -Indexes`.
+- `panel.asir.lan` por puerto **`8080`** ([apache-panel-8080.conf](../configs/apache-panel-8080.conf)): `DocumentRoot /var/www/panel`, con `Listen 8080` en `/etc/apache2/ports.conf` y acceso restringido por IP (`Require ip 192.168.10.0/24 172.31.0.0/16 127.0.0.1`).
+
+### 5. Comprobación con `apache2ctl -S` y página neutra por defecto
+```bash
+apache2ctl -S
+```
+```text
+VirtualHost configuration:
+*:443                  amr234.ddns.net (/etc/apache2/sites-enabled/default-ssl.conf:1)
+*:8080                 panel.asir.lan (/etc/apache2/sites-enabled/panel-8080.conf:1)
+*:80                   is a NameVirtualHost
+         default server default.asir.lan (/etc/apache2/sites-enabled/000-default.conf:1)
+         port 80 namevhost default.asir.lan (/etc/apache2/sites-enabled/000-default.conf:1)
+         port 80 namevhost web1.asir.lan (/etc/apache2/sites-enabled/web1.conf:1)
+         port 80 namevhost web2.asir.lan (/etc/apache2/sites-enabled/web2.conf:1)
+```
+**Interpretación:** Cuando llega una petición por IP sin cabecera `Host` conocida, Apache sirve el **primer VirtualHost** definido para ese puerto; dejando [000-default.conf](../configs/apache-000-default.conf) primero apuntando a `/var/www/neutra`, cualquier dominio desconocido recibe una página neutra en lugar de exponer `web1` o `web2`.
+
+```bash
+curl -s -H "Host: web1.asir.lan" http://127.0.0.1/
+# <h1>Sitio Web 1 (web1.asir.lan)</h1>
+curl -s -H "Host: web2.asir.lan" http://127.0.0.1/
+# <h1>Sitio Web 2 (web2.asir.lan)</h1>
+curl -s http://127.0.0.1/
+# <h1>Pagina Neutra (Dominio no configurado)</h1>
+curl -s http://127.0.0.1:8080/
+# <h1>Panel Interno (Puerto 8080)</h1>
+```
+
+---
+
+### 6. Nginx: `intranet.asir.lan` y `default_server` con `return 444`
+En [nginx-default.conf](../configs/nginx-default.conf) se definió `default_server` con `return 444;` para cerrar la conexión sin enviar respuesta ante peticiones con `Host` desconocido:
+```bash
+curl -i -H "Host: x.asir.lan" http://127.0.0.1:8080/
+```
+```text
+curl: (52) Empty reply from server
+```
+**Interpretación:** El código interno `444` de Nginx corta inmediatamente el socket TCP sin devolver cabeceras ni cuerpo HTTP, protegiendo al servidor frente a escaneos por IP o dominios no autorizados.
+
+---
+
+### 7. Ejercicio de selección de `location` en Nginx
+Se añadieron los 6 bloques `location` en [nginx-intranet.conf](../configs/nginx-intranet.conf) y se probaron las 7 rutas:
+
+| Petición | Respuesta | Bloque ganador y explicación |
+| :--- | :---: | :--- |
+| `/` | **A** | `location /` — único prefijo que coincide. |
+| `/docs/` | **F** | `location = /docs/` — la coincidencia exacta (`=`) tiene máxima prioridad y detiene la búsqueda. |
+| `/docs/guia.html` | **B** | `location /docs/` — gana por ser el prefijo más largo frente a `/`, y no coincide ninguna regex. |
+| `/docs/guia.pdf` | **E** | `location ~ ^/docs/.*\.pdf$` — tras encontrar el prefijo `B`, Nginx evalúa las expresiones regulares y `E` coincide. |
+| `/docs/logo.PNG` | **D** | `location ~* \.(png\|css)$` — la regex insensible a mayúsculas (`~*`) coincide con `.PNG` y prevalece sobre el prefijo `B`. |
+| `/static/logo.png` | **C** | `location ^~ /static/` — el modificador `^~` detiene la evaluación de expresiones regulares, evitando que entre `D`. |
+| `/img/logo.png` | **D** | `location ~* \.(png\|css)$` — gana la regex sobre el prefijo genérico `/`. |
