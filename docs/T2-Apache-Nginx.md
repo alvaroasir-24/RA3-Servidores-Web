@@ -130,3 +130,88 @@ Se añadieron los 6 bloques `location` en [nginx-intranet.conf](../configs/nginx
 | `/docs/logo.PNG` | **D** | `location ~* \.(png\|css)$` — la regex insensible a mayúsculas (`~*`) coincide con `.PNG` y prevalece sobre el prefijo `B`. |
 | `/static/logo.png` | **C** | `location ^~ /static/` — el modificador `^~` detiene la evaluación de expresiones regulares, evitando que entre `D`. |
 | `/img/logo.png` | **D** | `location ~* \.(png\|css)$` — gana la regex sobre el prefijo genérico `/`. |
+
+---
+
+## Parte C — Módulos y mapeo de URLs (criterio c)
+
+### 8. Gestión de módulos en Apache (`apache2ctl -M`)
+```bash
+# Antes:
+apache2ctl -M | grep -E "rewrite|headers|userdir|status|autoindex"
+ autoindex_module (shared)
+ rewrite_module (shared)
+ status_module (shared)
+
+# Cambios aplicados:
+a2enmod rewrite headers userdir status
+a2dismod -f autoindex
+systemctl restart apache2
+
+# Después:
+apache2ctl -M | grep -E "rewrite|headers|userdir|status|autoindex"
+ headers_module (shared)
+ rewrite_module (shared)
+ status_module (shared)
+ userdir_module (shared)
+```
+**Interpretación:** Se habilitaron `headers` y `userdir` (junto a `rewrite` y `status`) y se deshabilitó `autoindex` para impedir listados automáticos de directorios.
+
+---
+
+### 9. Alias, redirecciones 301, URLs amigables y `last` vs `break`
+
+Configurados en [apache-web1.conf](../configs/apache-web1.conf) y [nginx-intranet.conf](../configs/nginx-intranet.conf):
+
+1. **`/docs` → `/srv/documentacion` (`Alias` / `alias`):**
+   ```bash
+   curl -sI -H "Host: web1.asir.lan" http://127.0.0.1/docs/
+   # HTTP/1.1 200 OK
+   curl -sI -H "Host: intranet.asir.lan" http://127.0.0.1:8080/docs/
+   # HTTP/1.1 200 OK
+   ```
+   **Interpretación:** El servidor mapea la ruta URL `/docs/` a una carpeta fuera del `DocumentRoot` (`/srv/documentacion/`) de forma transparente para el usuario.
+
+2. **`/viejo` → `/nuevo` (Redirección externa `301`):**
+   ```bash
+   curl -sI -H "Host: web1.asir.lan" http://127.0.0.1/viejo
+   # HTTP/1.1 301 Moved Permanently | Location: http://web1.asir.lan/nuevo
+   curl -sI -H "Host: intranet.asir.lan" http://127.0.0.1:8080/viejo
+   # HTTP/1.1 301 Moved Permanently | Location: http://intranet.asir.lan:8080/nuevo
+   ```
+   **Interpretación:** El servidor responde `301 Moved Permanently` indicando al cliente en la cabecera `Location` la nueva URL a la que debe redirigirse.
+
+3. **URL amigable `/articulo/42` → `/articulo.php?id=42` (Reescritura interna):**
+   ```bash
+   curl -sI -H "Host: web1.asir.lan" http://127.0.0.1/articulo/42
+   # HTTP/1.1 200 OK
+   curl -s -H "Host: intranet.asir.lan" http://127.0.0.1:8080/articulo/42
+   # HTTP/1.1 200 OK | Interno OK -> uri=/articulo.php args=id=42
+   ```
+   **Interpretación:** La reescritura ocurre internamente en el servidor devolviendo `200 OK` sin redirección, por lo que el navegador conserva la URL limpia `/articulo/42`.
+
+4. **Diferencia entre `rewrite ... last` y `rewrite ... break` en Nginx:**
+   ```bash
+   curl -s -H "Host: intranet.asir.lan" http://127.0.0.1:8080/test-last/algo
+   # Entro en /destino-last/ gracias a last
+
+   curl -s -H "Host: intranet.asir.lan" http://127.0.0.1:8080/test-break/algo
+   # 404 Not Found
+   ```
+   **Interpretación:** Con **`last`**, Nginx detiene el bloque actual y vuelve a buscar un nuevo `location` para la URI reescrita (entrando en `/destino-last/`); con **`break`**, detiene las reescrituras y permanece en el `location` actual buscando el fichero en disco (produciendo `404` al no existir `/var/www/intranet/destino-break/algo`).
+
+---
+
+### 10. Cabeceras de seguridad y herencia de `add_header` en Nginx
+```bash
+curl -sI -H "Host: intranet.asir.lan" http://127.0.0.1:8080/ | grep -iE "HTTP|X-"
+# HTTP/1.1 200 OK
+# X-Content-Type-Options: nosniff
+# X-Frame-Options: SAMEORIGIN
+
+curl -sI -H "Host: intranet.asir.lan" http://127.0.0.1:8080/sin-herencia | grep -iE "HTTP|X-"
+# HTTP/1.1 200 OK
+# X-Solo-Este: 1
+```
+**¿Qué pasa en Nginx si añades otro `add_header` dentro de un `location`?**  
+En Nginx, las directivas `add_header` de un bloque hijo (`location`) **anulan por completo todos los `add_header` heredados** del bloque padre (`server` o `http`). Por eso, en `/sin-herencia` desaparecieron `X-Content-Type-Options` y `X-Frame-Options` al definir `X-Solo-Este`.
