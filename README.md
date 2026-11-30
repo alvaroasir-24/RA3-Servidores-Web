@@ -9,7 +9,7 @@ Repositorio de prácticas de **RA3 (Administración de servidores web)** sobre *
 | Tarea | Documento |
 | :--- | :--- |
 | **T1. Anatomía de HTTP** *(criterio a)* | [T1 — Anatomía de HTTP](docs/T1-Anatomia-HTTP.md) |
-| **T2. Apache y Nginx: instalación, módulos, URLs y vhosts** *(b, c, d)* | — |
+| **T2. Apache y Nginx: instalación, módulos, URLs y vhosts** *(b, c, d)* | [T2 — Apache y Nginx](docs/T2-Apache-Nginx.md) |
 | **T3. Autenticación y control de acceso** *(criterio e)* | — |
 | **T4. CA propia y HTTPS endurecido** *(criterios f, g)* | — |
 | **T5. Proxy inverso, balanceo y rendimiento** *(criterios g, h)* | [T5 — Proxy inverso, balanceo y rendimiento](docs/T5-Proxy-Balanceo-Rendimiento.md) |
