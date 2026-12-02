@@ -43,7 +43,6 @@ Internet / Navegador
 | **T4. CA propia y HTTPS endurecido** *(criterios f, g)* | — |
 | **T5. Proxy inverso, balanceo y rendimiento** *(criterios g, h)* | [T5 — Proxy inverso, balanceo y rendimiento](docs/T5-Proxy-Balanceo-Rendimiento.md) |
 | **T6. Logs: estadísticas e incidencias** *(criterio i)* | [T6 — Logs, estadísticas e incidencias](docs/T6-Logs-Estadisticas-Incidencias.md) |
-| **T7. Documento de servicio** *(criterio j)* | — |
 
 ---
 
