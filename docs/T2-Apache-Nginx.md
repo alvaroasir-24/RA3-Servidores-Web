@@ -62,6 +62,17 @@ Server: nginx
 ---
 
 ### 3. Validación de sintaxis y diferencia entre `reload` y `restart`
+- **Prueba de detección de error de sintaxis:**
+  ```bash
+  # Apache (directiva errónea / falta de configuración válida):
+  sudo apache2ctl -t -f /tmp/bad_apache.conf
+  # AH00534: apache2: Configuration error: No MPM loaded.
+
+  # Nginx (falta ";" tras server_tokens off):
+  sudo nginx -t -c /tmp/bad_nginx.conf
+  # 2026/12/02 08:03:01 [emerg] 1834#1834: unexpected "}" in /tmp/bad_nginx.conf:3
+  # nginx: configuration file /tmp/bad_nginx.conf test failed
+  ```
 - **Validación previa:** Antes de aplicar cambios en producción se ejecuta siempre `apache2ctl -t` (o `apache2ctl configtest`) y `nginx -t`.
 - **Por qué se valida antes:**
   - **`reload`** (`SIGHUP` en Nginx / *graceful* en Apache): relee la configuración sin cortar las conexiones activas; si hay un error de sintaxis, no aplica la nueva configuración y mantiene la anterior en memoria.
@@ -115,6 +126,8 @@ curl -i -H "Host: x.asir.lan" http://127.0.0.1:8080/
 curl: (52) Empty reply from server
 ```
 **Interpretación:** El código interno `444` de Nginx corta inmediatamente el socket TCP sin devolver cabeceras ni cuerpo HTTP, protegiendo al servidor frente a escaneos por IP o dominios no autorizados.
+
+> **Nota de estado actual en AWS:** Tras realizar y verificar estas pruebas (`neutra` y `return 444`), se restauró `/var/www/html` en `apache-000-default.conf` y se dejó `nginx-intranet.conf` como `default_server` (`server_name _;`) con la página por defecto `Welcome to nginx!` para permitir el acceso directo por IP pública desde el navegador durante las prácticas siguientes.
 
 ---
 
