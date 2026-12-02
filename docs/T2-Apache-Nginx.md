@@ -16,6 +16,8 @@ Server MPM:     event
 ```
 **Interpretación:** Apache 2.4.71 está instalado en Debian 13 operando con el MPM `event` (basado en hilos asíncronos, el más eficiente de Apache).
 
+![T2 - Apache versión, MPM y estado](../capturas/T2/t2_01_apache_version_mpm.png)
+
 #### Nginx (`web-nginx`, `172.31.33.114`, puerto `8080`)
 Se instaló Nginx en la Máquina 2 configurado en el puerto `8080` para convivir sin colisiones con Varnish (`:80`) y HAProxy (`:443`):
 ```bash
@@ -34,6 +36,8 @@ LISTEN 0 511  0.0.0.0:8080 0.0.0.0:* users:(("nginx",pid=1283,fd=5),("nginx",pid
 LISTEN 0 511  [::]:8080    [::]:*    users:(("nginx",pid=1283,fd=6),("nginx",pid=1282,fd=6),("nginx",pid=1281,fd=6))
 ```
 **Interpretación:** Nginx 1.26.3 corre con soporte SNI, HTTP/2, HTTP/3 y `stub_status` escuchando en el puerto `8080` sin interferir con los servicios de frontend.
+
+![T2 - Nginx versión, estado y puertos](../capturas/T2/t2_05_nginx_status_puertos.jpg)
 
 ---
 
@@ -58,6 +62,8 @@ HTTP/1.1 200 OK
 Server: nginx
 ```
 **Interpretación:** Al ocultar la versión exacta y el sistema operativo en la cabecera `Server`, se reduce la superficie de información expuesta ante escáneres automáticos de vulnerabilidades.
+
+![T2 - Endurecimiento Apache ServerTokens Prod](../capturas/T2/t2_02_apache_servertokens.png)
 
 ---
 
@@ -103,6 +109,8 @@ VirtualHost configuration:
          port 80 namevhost web2.asir.lan (/etc/apache2/sites-enabled/web2.conf:1)
 ```
 **Interpretación:** Cuando llega una petición por IP sin cabecera `Host` conocida, Apache sirve el **primer VirtualHost** definido para ese puerto; dejando [000-default.conf](../configs/apache-000-default.conf) primero apuntando a `/var/www/neutra`, cualquier dominio desconocido recibe una página neutra en lugar de exponer `web1` o `web2`.
+
+![T2 - Apache VirtualHosts apache2ctl -S](../capturas/T2/t2_03_apache_vhosts.png)
 
 ```bash
 curl -s -H "Host: web1.asir.lan" http://127.0.0.1/
@@ -203,6 +211,8 @@ Configurados en [apache-web1.conf](../configs/apache-web1.conf) y [nginx-intrane
    ```
    **Interpretación:** La reescritura ocurre internamente en el servidor devolviendo `200 OK` sin redirección, por lo que el navegador conserva la URL limpia `/articulo/42`.
 
+![T2 - Módulos y mapeos URL en Apache](../capturas/T2/t2_04_apache_modulos_urls.png)
+
 4. **Diferencia entre `rewrite ... last` y `rewrite ... break` en Nginx:**
    ```bash
    curl -s -H "Host: intranet.asir.lan" http://127.0.0.1:8080/test-last/algo
@@ -228,3 +238,5 @@ curl -sI -H "Host: intranet.asir.lan" http://127.0.0.1:8080/sin-herencia | grep 
 ```
 **¿Qué pasa en Nginx si añades otro `add_header` dentro de un `location`?**  
 En Nginx, las directivas `add_header` de un bloque hijo (`location`) **anulan por completo todos los `add_header` heredados** del bloque padre (`server` o `http`). Por eso, en `/sin-herencia` desaparecieron `X-Content-Type-Options` y `X-Frame-Options` al definir `X-Solo-Este`.
+
+![T2 - Mapeos, last/break y cabeceras en Nginx](../capturas/T2/t2_06_nginx_urls_headers.png)

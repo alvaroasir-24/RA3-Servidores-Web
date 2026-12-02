@@ -18,6 +18,8 @@
 - **Reporte HTML:** `goaccess /var/log/apache2/access.log -o /var/www/html/report.html --log-format=COMBINED`
 - **Errores HTTP (`403`, `404`, `400`):** Varnish no cachea errores `403`, por lo que siempre pasan a Apache y aparecen desglosados en el panel `HTTP Status Codes` de GoAccess. Las entradas `"\x16\x03\x01..." 400` en `other_vhosts_access.log` corresponden a conexiones TLS enviadas al puerto 80 HTTP plano.
 
+![T6 - GoAccess en terminal](../capturas/T6/t6_02_goaccess_terminal.png)
+
 ## 3. Seguridad del tráfico HTTP interno y alternativas
 - **Riesgos en AWS:** Sin restringir el Security Group de Apache, el puerto 80 queda expuesto a escaneos directos (*bypass* de HAProxy/Varnish y posible *header spoofing*). Mitigación: permitir puerto 80 en Apache **solo desde `172.31.33.114/32`**.
 - **Alternativas comparadas:** HAProxy solo (soporta HTTPS *End-to-End*, caché básica), Nginx (`proxy_cache` + TLS todo en uno), Hitch + Varnish (terminador TLS ligero con protocolo `PROXY`) y AWS ALB / CloudFront.

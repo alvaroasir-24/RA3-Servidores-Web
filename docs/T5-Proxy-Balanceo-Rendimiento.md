@@ -36,6 +36,8 @@ Internet / Cliente / Navegador
 - **Varnish ([default.vcl](../configs/default.vcl) y [override.conf](../configs/override.conf)):** Backend apuntando a `172.31.17.33:80`, inyección de cabecera de auditoría `X-Cache: HIT/MISS` y override de systemd (`-F -a :80 -s malloc,256m`).
 - **Apache (`000-default.conf`):** Condición `RewriteCond %{HTTP:X-Forwarded-Proto} !https` para evitar bucles 301 detrás del terminador SSL.
 
+![T5 - Verificación HAProxy HTTPS + Varnish MISS/HIT](../capturas/T5/t5_01_haproxy_varnish_hit_miss.png)
+
 ## 3. Pruebas de rendimiento con ApacheBench (`ab`) y Gnuplot (P6 Varnish)
 
 Se ejecutaron pruebas de estrés con **5.000 peticiones** y **100 usuarios concurrentes**:
@@ -54,5 +56,7 @@ ab -n 5000 -c 100 -g data/varnish_bench.tsv http://localhost/ > data/varnish_sum
 | **Peticiones al Servidor Apache** | **5.000 procesadas** | **1 sola petición (MISS inicial)** |
 
 ![Comparativa de Rendimiento](../graphs/comparativa_rendimiento.png)
+
+![T5 - Resumen ApacheBench Apache vs Varnish](../capturas/T5/t5_02_ab_resumen.png)
 
 > **Conclusión:** Aunque para un HTML estático de 11 KB ambos sirven en ~11–14 ms (al ejecutarse `ab` localmente contra Varnish hay contienda de CPU en la misma instancia), con Varnish **Apache solo atendió 1 petición**; las 4.999 restantes se sirvieron íntegramente desde la RAM de Varnish descargando al backend.
