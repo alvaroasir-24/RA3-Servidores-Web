@@ -13,6 +13,8 @@
   80.31.44.195 - - [25/Nov/2026:08:31:03 +0000] "GET /?test_goaccess=1 HTTP/1.1" 200 3561 "-" "curl/8.18.0"
   ```
 
+![T6 - mod_remoteip y registro de IPs reales en access.log](../capturas/T6/t6_01_remoteip_access_log.png)
+
 ## 2. Monitorización con GoAccess
 - **Tiempo real en terminal:** `goaccess /var/log/apache2/access.log --log-format=COMBINED`
 - **Reporte HTML:** `goaccess /var/log/apache2/access.log -o /var/www/html/report.html --log-format=COMBINED`
