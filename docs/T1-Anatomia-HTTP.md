@@ -117,7 +117,24 @@ Content-Type: text/html
 ---
 
 ## 2. Captura con Wireshark / `tcpdump`
-*(Pendiente de añadir captura de Wireshark / `tcpdump` mostrando handshake TCP, petición, respuesta y keep-alive).*
+
+Se capturó con **Wireshark** (filtro `ip.addr == 98.84.156.22 && tcp.port == 80`) una carga completa desde el navegador hacia `http://98.84.156.22/`:
+
+![T1 - Captura Wireshark HTTP](../capturas/T1/t1_07_wireshark_http.png)
+
+**Elementos identificados en la captura:**
+1. **Handshake TCP (*3-way handshake*):**
+   - Paquete `1347`: `172.26.12.19:36988 → 98.84.156.22:80 [SYN]`
+   - Paquete `1351`: `98.84.156.22:80 → 172.26.12.19:36988 [SYN, ACK]`
+   - Paquete `1352`: `172.26.12.19:36988 → 98.84.156.22:80 [ACK]`
+   *(En paralelo, el navegador abre una segunda conexión TCP en el puerto origen `36996`: paquetes `1348`, `1354`, `1355`).*
+2. **Petición HTTP:**
+   - Paquete `1353`: `GET / HTTP/1.1` enviado sobre la conexión `36988 → 80`.
+3. **Respuesta HTTP:**
+   - Paquete `1358`: `HTTP/1.1 200 OK (text/html)` devuelto por Apache.
+4. **Conexiones reutilizadas (`keep-alive`) y cierre:**
+   - Sobre la conexión `36996 → 80`, el navegador solicita `GET /icons/openlogo-75.png HTTP/1.1` (`1361`, respuesta `200 OK` en `1371`) y **reutiliza el mismo socket TCP sin repetir el handshake `SYN`** para pedir inmediatamente `GET /favicon.ico HTTP/1.1` (`1374`, respuesta `404 Not Found` en `1387`).
+   - Tras 5 segundos de inactividad (`KeepAliveTimeout 5` de Apache, de `60.03 s` a `65.03 s`), el servidor cierra las conexiones con `[FIN, ACK]` (`1433`, `1450`).
 
 ---
 
