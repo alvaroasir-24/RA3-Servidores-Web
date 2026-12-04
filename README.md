@@ -4,6 +4,35 @@ Repositorio de prácticas de **RA3 (Administración de servidores web)** sobre *
 
 ---
 
+## Prerrequisitos para Replicar la Práctica
+
+1. **Instancias y Red en AWS EC2:**
+   - **2 instancias EC2 con Debian 13 (Trixie)** dentro de la misma VPC de AWS (con conectividad privada entre ellas, p. ej. `172.31.17.33` y `172.31.33.114`) y claves SSH `.pem` con permisos `chmod 400`.
+   - **Security Groups:**
+     - **Máquina 1 (Backend - Apache):** Entrada TCP `22` (SSH), `80` (HTTP, desde `0.0.0.0/0` para pruebas directas o restringido a `172.31.33.114/32` en producción) y `443` (HTTPS). Salida: *Todo el tráfico* (`0.0.0.0/0`) para repositorios `apt` y Certbot.
+     - **Máquina 2 (Frontend - HAProxy + Varnish + Nginx):** Entrada TCP `22` (SSH), `80` (HTTP), `443` (HTTPS) y `8080` (Nginx) desde `0.0.0.0/0`. Salida: *Todo el tráfico* (`0.0.0.0/0`).
+
+2. **Dominio y Certificados SSL/TLS:**
+   - Dominio DNS dinámico (en esta práctica **No-IP**: `amr234.ddns.net`) apuntando a la IP pública de la **Máquina 2 (Frontend)**.
+   - Certificado **Let's Encrypt** (`certbot`) unificando `fullchain.pem` y `privkey.pem` en un único `.pem` para HAProxy (`/etc/haproxy/certs/`).
+
+3. **Paquetes necesarios por máquina:**
+   - **Máquina 1 (Backend):**
+     ```bash
+     sudo apt update && sudo apt install -y apache2 apache2-utils goaccess certbot python3
+     ```
+   - **Máquina 2 (Frontend):**
+     ```bash
+     sudo apt update && sudo apt install -y varnish haproxy nginx apache2-utils gnuplot curl git
+     ```
+     *(Nota: al convivir Varnish en `:80` y Nginx en `:8080` en la misma máquina, configurar el puerto `8080` en Nginx antes de arrancar ambos servicios).*
+
+4. **Equipo Cliente (PC local):**
+   - `ssh`, `curl`, navegador web y **Wireshark** (para las capturas de tráfico HTTP y autenticación Basic de T1 y T3).
+   - Resolución de los dominios locales de prueba en `/etc/hosts` (`web-apache.asir.lan`, `web1.asir.lan`, `web2.asir.lan`, `intranet.asir.lan`) o uso de `curl -H "Host: ..."`.
+
+---
+
 ## Infraestructura Actual en AWS (2 Máquinas)
 
 ```text
