@@ -78,7 +78,7 @@ Internet / Navegador
 ## Estructura del Repositorio
 
 ```text
-practica-varnish/
+RA3-Servidores-Web/
 ├── capturas/                 # Capturas de pantalla organizadas por tarea (T1, T2...)
 ├── configs/                  # Ficheros de configuración (Varnish, HAProxy, Apache, Nginx)
 ├── data/                     # Salidas crudas de ApacheBench (.tsv y .txt)
