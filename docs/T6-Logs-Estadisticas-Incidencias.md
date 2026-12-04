@@ -15,12 +15,18 @@
 
 ![T6 - mod_remoteip y registro de IPs reales en access.log](../capturas/T6/t6_01_remoteip_access_log.png)
 
-## 2. Monitorización con GoAccess
-- **Tiempo real en terminal:** `goaccess /var/log/apache2/access.log --log-format=COMBINED`
-- **Reporte HTML:** `goaccess /var/log/apache2/access.log -o /var/www/html/report.html --log-format=COMBINED`
+## 2. Monitorización con GoAccess (Apache y Nginx)
+- **Apache (tiempo real y HTML):**
+  - `goaccess /var/log/apache2/access.log --log-format=COMBINED`
+  - `goaccess /var/log/apache2/access.log -o /var/www/html/report.html --log-format=COMBINED`
+- **Nginx (`/stats/` protegido con Basic y formato `tiempos`):**
+  - Definido `log_format tiempos` en [nginx.conf](../configs/nginx.conf) con `$request_time` (`rt=`) y `$upstream_response_time` (`urt=`).
+  - Generado informe HTML en `/var/www/intranet/stats/index.html` a partir de `/var/log/nginx/intranet.access.log` y protegido en [nginx-intranet.conf](../configs/nginx-intranet.conf) con `auth_basic` (`/etc/nginx/.htpasswd`): `401` sin credenciales, `200` con `ana:asir2026`.
 - **Errores HTTP (`403`, `404`, `400`):** Varnish no cachea errores `403`, por lo que siempre pasan a Apache y aparecen desglosados en el panel `HTTP Status Codes` de GoAccess. Las entradas `"\x16\x03\x01..." 400` en `other_vhosts_access.log` corresponden a conexiones TLS enviadas al puerto 80 HTTP plano.
 
 ![T6 - GoAccess en terminal](../capturas/T6/t6_02_goaccess_terminal.png)
+
+![T6 - Logs de Nginx con tiempos y GoAccess protegido en /stats/](../capturas/T6/t6_03_nginx_goaccess_stats.png)
 
 ## 3. Seguridad del tráfico HTTP interno y alternativas
 - **Riesgos en AWS:** Sin restringir el Security Group de Apache, el puerto 80 queda expuesto a escaneos directos (*bypass* de HAProxy/Varnish y posible *header spoofing*). Mitigación: permitir puerto 80 en Apache **solo desde `172.31.33.114/32`**.
