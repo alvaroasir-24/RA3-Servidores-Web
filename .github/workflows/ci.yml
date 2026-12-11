@@ -1,0 +1,124 @@
+name: CI - Validación RA3 Servidores Web
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-docs-and-graphs:
+    name: Validar Markdown, Enlaces, Secretos y Gnuplot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Verificar que no hay claves privadas ni secretos expuestos
+        run: |
+          if grep -rnE "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|github_pat_|ghp_" README.md docs/ configs/ scripts/; then
+            echo "ERROR: Posible secreto o clave privada detectada en el repositorio."
+            exit 1
+          fi
+          echo "OK: Sin secretos ni claves privadas."
+
+      - name: Verificar enlaces e imágenes en README.md y docs/
+        run: |
+          python3 - << 'EOF'
+          import os, re, sys
+
+          errors = []
+          md_files = ["README.md"] + [os.path.join("docs", f) for f in os.listdir("docs") if f.endswith(".md")]
+          pattern = re.compile(r'!?\[[^\]]*\]\(([^)]+)\)')
+
+          for md in md_files:
+              base = os.path.dirname(md)
+              with open(md, encoding="utf-8") as fh:
+                  content = fh.read()
+              for target in pattern.findall(content):
+                  target = target.split("#")[0].strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  resolved = os.path.normpath(os.path.join(base, target))
+                  if not os.path.exists(resolved):
+                      errors.append(f"{md}: enlace roto -> {target} ({resolved})")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: Todos los enlaces e imágenes verificados en {len(md_files)} ficheros Markdown.")
+          EOF
+
+      - name: Instalar Gnuplot y comprobar generación de gráfica
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gnuplot
+          gnuplot scripts/generar_grafica.gp
+          test -s graphs/comparativa_rendimiento.png
+          echo "OK: Gráfica Gnuplot regenerada correctamente."
+
+  validate-configs:
+    name: Validar Sintaxis (Varnish, HAProxy, Nginx, Apache)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar servicios web para validación de sintaxis
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq varnish haproxy nginx apache2 openssl
+
+      - name: Validar Varnish VCL (default.vcl)
+        run: |
+          sudo varnishd -C -f configs/default.vcl > /dev/null
+          echo "OK: configs/default.vcl válido."
+
+      - name: Validar HAProxy (haproxy.cfg)
+        run: |
+          sudo mkdir -p /etc/haproxy/certs
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -subj "/CN=amr234.ddns.net" \
+            -keyout /tmp/dummy.key -out /tmp/dummy.crt 2>/dev/null
+          sudo sh -c 'cat /tmp/dummy.crt /tmp/dummy.key > /etc/haproxy/certs/amr234.ddns.net.pem'
+          sudo haproxy -c -f configs/haproxy.cfg
+          echo "OK: configs/haproxy.cfg válido."
+
+      - name: Validar Nginx (nginx.conf + sites)
+        run: |
+          sudo mkdir -p /etc/ssl/asir /var/www/intranet /srv/documentacion
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -subj "/CN=intranet.asir.lan" \
+            -keyout /etc/ssl/asir/intranet.key -out /etc/ssl/asir/intranet.crt 2>/dev/null
+          echo 'ana:$apr1$dummy$dummyhash' | sudo tee /etc/nginx/.htpasswd > /dev/null
+          sudo cp configs/nginx.conf /etc/nginx/nginx.conf
+          sudo rm -f /etc/nginx/sites-enabled/*
+          sudo cp configs/nginx-intranet.conf /etc/nginx/sites-available/intranet.conf
+          sudo cp configs/nginx-intranet-ssl.conf /etc/nginx/sites-available/intranet-ssl.conf
+          sudo ln -sf /etc/nginx/sites-available/intranet.conf /etc/nginx/sites-enabled/intranet.conf
+          sudo ln -sf /etc/nginx/sites-available/intranet-ssl.conf /etc/nginx/sites-enabled/intranet-ssl.conf
+          sudo nginx -t
+          echo "OK: Configuraciones de Nginx válidas."
+
+      - name: Validar Apache (vhosts y confs)
+        run: |
+          sudo a2enmod -q ssl rewrite headers userdir status remoteip auth_digest authz_groupfile
+          sudo mkdir -p /etc/ssl/asir /var/www/{web1,web2,panel,html} /srv/documentacion
+          for s in web1 web2; do
+            sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+              -subj "/CN=${s}.asir.lan" \
+              -keyout /etc/ssl/asir/${s}.key -out /etc/ssl/asir/${s}.crt 2>/dev/null
+          done
+          sudo touch /etc/apache2/.htpasswd /etc/apache2/.htdigest /etc/apache2/.htgroup
+          sudo sh -c 'echo "Listen 8080" >> /etc/apache2/ports.conf'
+          sudo cp configs/remoteip.conf /etc/apache2/conf-available/remoteip.conf
+          sudo a2enconf -q remoteip
+          sudo cp configs/security.conf /etc/apache2/conf-available/security.conf
+          sudo cp configs/apache-000-default.conf /etc/apache2/sites-available/000-default.conf
+          sudo cp configs/apache-web1.conf /etc/apache2/sites-available/web1.conf
+          sudo cp configs/apache-web2.conf /etc/apache2/sites-available/web2.conf
+          sudo cp configs/apache-panel-8080.conf /etc/apache2/sites-available/panel-8080.conf
+          sudo cp configs/apache-web-ssl.conf /etc/apache2/sites-available/web-ssl.conf
+          sudo a2ensite -q web1 web2 panel-8080 web-ssl
+          sudo apache2ctl -t
+          echo "OK: Configuraciones de Apache válidas."
