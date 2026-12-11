@@ -71,7 +71,7 @@ jobs:
 
       - name: Validar Varnish VCL (default.vcl)
         run: |
-          sudo varnishd -C -f configs/default.vcl > /dev/null
+          sudo varnishd -C -f "$PWD/configs/default.vcl" > /dev/null
           echo "OK: configs/default.vcl válido."
 
       - name: Validar HAProxy (haproxy.cfg)
